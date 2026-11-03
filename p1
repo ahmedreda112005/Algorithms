@@ -1,0 +1,52 @@
+import random
+import time
+
+
+def insertion_sort_instrumented(arr):
+    a = arr.copy()
+    n = len(a)
+    comparisons = 0
+    shifts = 0
+
+    for i in range(1, n):
+        key = a[i]
+        j = i - 1
+        while j >= 0:
+            comparisons += 1
+            if a[j] > key:
+                a[j + 1] = a[j]
+                shifts += 1
+                j -= 1
+            else:
+                break
+        a[j + 1] = key
+
+    return a, comparisons, shifts
+
+
+def run_insertion_sort_experiment():
+    sizes = [100, 500, 1000, 2000]
+    print("=" * 65)
+    print("Insertion Sort Empirical Analysis")
+    print("=" * 65)
+
+    for n in sizes:
+        cases = {
+            "Sorted (Best Case)": list(range(n)),
+            "Random (Average Case)": [
+                random.randint(0, 10000) for _ in range(n)
+            ],
+            "Reversed (Worst Case)": list(range(n, 0, -1)),
+        }
+        print(f"\n--- Size: N = {n} ---")
+        for case_name, data in cases.items():
+            start_time = time.perf_counter()
+            _, comps, shifts = insertion_sort_instrumented(data)
+            elapsed_ms = (time.perf_counter() - start_time) * 1000
+            print(
+                f"{case_name:<24} | Comparisons: {comps:<8} | Shifts: {shifts:<8} | Time: {elapsed_ms:.3f} ms"
+            )
+
+
+if __name__ == "__main__":
+    run_insertion_sort_experiment()
