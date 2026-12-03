@@ -1,0 +1,366 @@
+import random
+import sys
+import time
+
+sys.setrecursionlimit(20000)
+
+# PROJECT 1: Empirical Analysis of Insertion Sort
+
+
+def insertion_sort_instrumented(arr):
+    a = arr.copy()
+    n = len(a)
+    comparisons = 0
+    shifts = 0
+
+    for i in range(1, n):
+        key = a[i]
+        j = i - 1
+        while j >= 0:
+            comparisons += 1
+            if a[j] > key:
+                a[j + 1] = a[j]
+                shifts += 1
+                j -= 1
+            else:
+                break
+        a[j + 1] = key
+
+    return a, comparisons, shifts
+
+
+def run_project_1():
+    print("PROJECT 1: Insertion Sort Empirical Analysis\n")
+
+    sizes = [100, 500, 1000]
+    for n in sizes:
+        cases = {
+            "Sorted (Best Case)": list(range(n)),
+            "Random (Average Case)": [
+                random.randint(0, 10000) for _ in range(n)
+            ],
+            "Reversed (Worst Case)": list(range(n, 0, -1)),
+        }
+        print(f"Array Size: N = {n}")
+        for case_name, data in cases.items():
+            start_time = time.perf_counter()
+            _, comps, shifts = insertion_sort_instrumented(data)
+            elapsed_ms = (time.perf_counter() - start_time) * 1000
+            print(
+                f"{case_name:<24} | Comparisons: {comps:<8} | Shifts: {shifts:<8} | Time: {elapsed_ms:.3f} ms"
+            )
+        print()
+    print()
+
+
+# PROJECT 2: Sorting Benchmark Lab (Merge Sort vs Quicksort)
+
+
+def merge_sort(arr):
+    if len(arr) <= 1:
+        return arr
+    mid = len(arr) // 2
+    left = merge_sort(arr[:mid])
+    right = merge_sort(arr[mid:])
+    return merge(left, right)
+
+
+def merge(left, right):
+    result = []
+    i = j = 0
+    while i < len(left) and j < len(right):
+        if left[i] <= right[j]:
+            result.append(left[i])
+            i += 1
+        else:
+            result.append(right[j])
+            j += 1
+    result.extend(left[i:])
+    result.extend(right[j:])
+    return result
+
+
+def quicksort(arr):
+    a = arr.copy()
+    _quicksort(a, 0, len(a) - 1)
+    return a
+
+
+def _quicksort(a, p, r):
+    if p < r:
+        q = partition(a, p, r)
+        _quicksort(a, p, q - 1)
+        _quicksort(a, q + 1, r)
+
+
+def partition(a, p, r):
+    pivot = a[r]
+    i = p - 1
+    for j in range(p, r):
+        if a[j] <= pivot:
+            i += 1
+            a[i], a[j] = a[j], a[i]
+    a[i + 1], a[r] = a[r], a[i + 1]
+    return i + 1
+
+
+def run_project_2():
+    print("PROJECT 2: Sorting Benchmark Lab\n")
+
+    n = 2000
+    datasets = {
+        "Random": [random.randint(1, 100000) for _ in range(n)],
+        "Sorted": list(range(n)),
+        "Reversed": list(range(n, 0, -1)),
+    }
+
+    print(f"Sorting Performance Comparison (N = {n}):")
+
+    for name, data in datasets.items():
+        print(f"Dataset: {name}")
+
+        t0 = time.perf_counter()
+        _ = merge_sort(data)
+        t_merge = (time.perf_counter() - t0) * 1000
+        print(f"  Merge Sort : {t_merge:8.3f} ms")
+
+        t0 = time.perf_counter()
+        _ = quicksort(data)
+        t_quick = (time.perf_counter() - t0) * 1000
+        print(f"  Quicksort  : {t_quick:8.3f} ms")
+
+        t0 = time.perf_counter()
+        _ = sorted(data)
+        t_py = (time.perf_counter() - t0) * 1000
+        print(f"  Built-in   : {t_py:8.3f} ms\n")
+    print()
+
+
+# PROJECT 3: Task Scheduler via Max-Heap Priority Queue
+
+
+class Task:
+
+    def __init__(self, task_id, name, priority):
+        self.task_id = task_id
+        self.name = name
+        self.priority = priority
+
+    def __repr__(self):
+        return f"[Task: {self.name} | Priority: {self.priority}]"
+
+
+class MaxHeapPriorityQueue:
+
+    def __init__(self):
+        self.heap = []
+
+    def _parent(self, i):
+        return (i - 1) // 2
+
+    def _left(self, i):
+        return 2 * i + 1
+
+    def _right(self, i):
+        return 2 * i + 2
+
+    def insert(self, task):
+        self.heap.append(task)
+        i = len(self.heap) - 1
+        while i > 0 and self.heap[self._parent(i)].priority < self.heap[i].priority:
+            p = self._parent(i)
+            self.heap[i], self.heap[p] = self.heap[p], self.heap[i]
+            i = p
+
+    def max_heapify(self, i):
+        largest = i
+        l = self._left(i)
+        r = self._right(i)
+        n = len(self.heap)
+
+        if l < n and self.heap[l].priority > self.heap[largest].priority:
+            largest = l
+        if r < n and self.heap[r].priority > self.heap[largest].priority:
+            largest = r
+
+        if largest != i:
+            self.heap[i], self.heap[largest] = self.heap[largest], self.heap[i]
+            self.max_heapify(largest)
+
+    def extract_max(self):
+        if not self.heap:
+            return None
+        max_task = self.heap[0]
+        last_task = self.heap.pop()
+        if self.heap:
+            self.heap[0] = last_task
+            self.max_heapify(0)
+        return max_task
+
+    def apply_aging(self, boost=1):
+        for task in self.heap:
+            task.priority += boost
+        for i in range(len(self.heap) // 2 - 1, -1, -1):
+            self.max_heapify(i)
+
+    def is_empty(self):
+        return len(self.heap) == 0
+
+
+def run_project_3():
+    print("PROJECT 3: Task Scheduler (Max-Heap Priority Queue)\n")
+
+    scheduler = MaxHeapPriorityQueue()
+    tasks = [
+        Task(1, "Background Backup", 3),
+        Task(2, "Kernel Security Patch", 9),
+        Task(3, "Telemetry Sync", 2),
+        Task(4, "Interactive UI Request", 7),
+        Task(5, "Virus Scanner", 4),
+    ]
+
+    print("Inserting tasks:")
+    for t in tasks:
+        scheduler.insert(t)
+        print(f"  Added: {t}")
+
+    print("\nExecuting tasks in priority order:")
+    step = 1
+    while not scheduler.is_empty():
+        current_task = scheduler.extract_max()
+        print(f"  Step {step}: Running -> {current_task}")
+        scheduler.apply_aging(boost=1)
+        step += 1
+    print("\n")
+
+
+# PROJECT 4: Course Planner & Cycle Detector (Graph DFS / TopoSort)
+
+
+class CoursePlanner:
+
+    def __init__(self):
+        self.adj = {}
+        self.vertices = set()
+
+    def add_prerequisite(self, prereq, course):
+        self.vertices.add(prereq)
+        self.vertices.add(course)
+        if prereq not in self.adj:
+            self.adj[prereq] = []
+        if course not in self.adj:
+            self.adj[course] = []
+        self.adj[prereq].append(course)
+
+    def find_schedule(self):
+        color = {u: 0 for u in self.vertices}
+        finish_order = []
+        cycle = []
+
+        def dfs_visit(u, path):
+            color[u] = 1
+            path.append(u)
+
+            for v in self.adj.get(u, []):
+                if color[v] == 1:
+                    idx = path.index(v)
+                    cycle.extend(path[idx:] + [v])
+                    return False
+                if color[v] == 0:
+                    if not dfs_visit(v, path):
+                        return False
+
+            color[u] = 2
+            path.pop()
+            finish_order.append(u)
+            return True
+
+        for node in sorted(self.vertices):
+            if color[node] == 0:
+                if not dfs_visit(node, []):
+                    return False, cycle
+
+        return True, finish_order[::-1]
+
+
+def run_project_4():
+    print("PROJECT 4: Course Planner & Cycle Detector\n")
+
+    valid_planner = CoursePlanner()
+    valid_deps = [
+        ("Math101", "Math201"),
+        ("Prog101", "DataStructures"),
+        ("Math201", "Algorithms"),
+        ("DataStructures", "Algorithms"),
+        ("Algorithms", "GraduationProject"),
+        ("English101", "English102"),
+    ]
+    for p, c in valid_deps:
+        valid_planner.add_prerequisite(p, c)
+
+    success, result = valid_planner.find_schedule()
+    print("Valid Curriculum Plan (Topological Order):")
+    if success:
+        for i, course in enumerate(result, 1):
+            print(f"  {i}. {course}")
+    else:
+        print(f"  Error: Cycle detected: {' -> '.join(result)}")
+
+    print("\nTesting Cyclic Prerequisite Plan:")
+    cyclic_planner = CoursePlanner()
+    cyclic_deps = [
+        ("CourseA", "CourseB"),
+        ("CourseB", "CourseC"),
+        ("CourseC", "CourseA"),
+    ]
+    for p, c in cyclic_deps:
+        cyclic_planner.add_prerequisite(p, c)
+
+    valid, cycle_info = cyclic_planner.find_schedule()
+    if not valid:
+        print(f"  Cycle detected: {' -> '.join(cycle_info)}")
+    print("\n")
+
+
+def greedy_activity_selector(lectures):
+    sorted_lectures = sorted(lectures, key=lambda x: x[2])
+    selected = [sorted_lectures[0]]
+    last_finish = sorted_lectures[0][2]
+
+    for i in range(1, len(sorted_lectures)):
+        if sorted_lectures[i][1] >= last_finish:
+            selected.append(sorted_lectures[i])
+            last_finish = sorted_lectures[i][2]
+
+    return selected
+
+
+def run_project_5():
+    print("PROJECT 5: Activity Selection (Lecture Hall Scheduling)\n")
+
+    lectures = [
+        ("a1: Algorithms", 8, 10),
+        ("a2: Databases", 9, 11),
+        ("a3: Operating Sys.", 10, 12),
+        ("a4: AI", 11, 13),
+        ("a5: Security", 12, 14),
+        ("a6: Networks", 9, 14),
+        ("a7: ML", 13, 16),
+        ("a8: Compilers", 14, 16),
+    ]
+
+    result = greedy_activity_selector(lectures)
+    print(f"Total selected lectures: {len(result)}")
+    for lecture in result:
+        print(f"  {lecture[0]} ({lecture[1]} - {lecture[2]})")
+    print("\n")
+
+
+# MAIN RUNNER
+
+if __name__ == "__main__":
+    run_project_1()
+    run_project_2()
+    run_project_3()
+    run_project_4()
+    run_project_5(). 
